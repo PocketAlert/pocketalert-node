@@ -1,0 +1,65 @@
+{
+  "name": "pocketalert",
+  "version": "0.1.0",
+  "description": "Official TypeScript/Node.js SDK for the Pocket Alert push notification API",
+  "keywords": [
+    "pocketalert",
+    "pocket-alert",
+    "push",
+    "push-notifications",
+    "notifications",
+    "alerts",
+    "sdk"
+  ],
+  "homepage": "https://github.com/PocketAlert/pocketalert-node#readme",
+  "bugs": {
+    "url": "https://github.com/PocketAlert/pocketalert-node/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/PocketAlert/pocketalert-node.git"
+  },
+  "license": "MIT",
+  "author": "Pocket Alert <info@pocketalert.app>",
+  "type": "module",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    },
+    "./package.json": "./package.json"
+  },
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.cts",
+  "files": [
+    "dist",
+    "CHANGELOG.md"
+  ],
+  "sideEffects": false,
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsup",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:contract": "vitest run test/contract.test.ts",
+    "lint": "prettier --check .",
+    "format": "prettier --write .",
+    "prepublishOnly": "npm run build"
+  },
+  "devDependencies": {
+    "@types/node": "^20.19.0",
+    "prettier": "^3.6.0",
+    "tsup": "^8.5.0",
+    "typescript": "~5.9.3",
+    "vitest": "^4.1.0"
+  }
+}

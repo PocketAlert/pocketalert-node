@@ -1,0 +1,71 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+  id-token: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      # No dependency cache here: a poisoned cache must not reach a published artifact.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+
+      - name: Verify the tag matches package.json
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match package.json version $version"
+            exit 1
+          fi
+          sdk_version="$(sed -n "s/^export const VERSION = '\(.*\)';$/\1/p" src/version.ts)"
+          if [ "$sdk_version" != "$version" ]; then
+            echo "::error::src/version.ts ($sdk_version) does not match package.json ($version)"
+            exit 1
+          fi
+
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - run: bash scripts/contract-test.sh
+
+      # Authenticates through npm trusted publishing (OIDC), no token needed. A trusted publisher
+      # is configured on an existing package, so the first version is published by hand.
+      - name: Publish to npm
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          if [ "$(npm view "pocketalert@$version" version 2>/dev/null)" = "$version" ]; then
+            echo "pocketalert@$version is already on npm, skipping publish."
+          else
+            npm publish --access public
+          fi
+
+      - name: Extract release notes from CHANGELOG.md
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          awk -v v="$version" '
+            $0 ~ "^## \\[" v "\\]" { found = 1; next }
+            found && /^## \[/ { exit }
+            found && /^\[[^]]+\]: / { next }
+            found { print }
+          ' CHANGELOG.md > "$RUNNER_TEMP/release-notes.md"
+          if [ ! -s "$RUNNER_TEMP/release-notes.md" ]; then
+            echo "::error::CHANGELOG.md has no section for $version"
+            exit 1
+          fi
+
+      - name: Create the GitHub release
+        run: gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/release-notes.md" --verify-tag
+        env:
+          GH_TOKEN: ${{ github.token }}
