@@ -1,4 +1,5 @@
 import { path, type RequestOptions, type Transport } from '../core';
+import { PocketAlertError } from '../errors';
 import type {
   Message,
   MessageListParams,
@@ -89,7 +90,12 @@ export class Messages {
     return this.transport.request({ method: 'GET', path: path`/v1/messages/${tid}` }, options);
   }
 
-  delete(tid: string, options?: RequestOptions): Promise<void> {
+  async delete(tid: string, options?: RequestOptions): Promise<void> {
+    // DELETE /v1/messages/bulk deletes every message on the account, and the server redirects
+    // the same path with a slash at the end to it.
+    if (tid.split('/').some((part) => part.trim() === 'bulk')) {
+      throw new PocketAlertError('"bulk" is not a message id');
+    }
     return this.transport.requestVoid(
       { method: 'DELETE', path: path`/v1/messages/${tid}` },
       options,

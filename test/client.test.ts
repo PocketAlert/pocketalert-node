@@ -1,4 +1,6 @@
 import { readFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import DefaultExport, { PocketAlert, PocketAlertError, VERSION } from '../src';
 import { makeClient, mockFetch, success } from './helpers';
@@ -28,6 +30,24 @@ describe('PocketAlert client', () => {
 
     expect(calls[0]!.headers.get('authorization')).toBe('Bearer jwt-abc');
     expect(calls[0]!.headers.has('token')).toBe(false);
+  });
+
+  it('does not follow redirects, which would hand the API key to another host', async () => {
+    const seen: string[] = [];
+    const server = createServer((request, response) => {
+      seen.push(request.url!);
+      response.writeHead(302, { Location: `http://localhost:${port()}/elsewhere` }).end();
+    });
+    const port = () => (server.address() as AddressInfo).port;
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+
+    try {
+      const client = new PocketAlert({ apiKey: 'k', baseURL: `http://127.0.0.1:${port()}` });
+      await expect(client.devices.list()).rejects.toMatchObject({ status: 302 });
+      expect(seen).toEqual(['/v1/devices']);
+    } finally {
+      server.close();
+    }
   });
 
   it('sends Accept and a versioned User-Agent', async () => {

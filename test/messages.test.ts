@@ -1,6 +1,7 @@
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import {
   isScheduled,
+  PocketAlertError,
   type Level,
   type Message,
   type MessageSendResult,
@@ -344,5 +345,22 @@ describe('other message endpoints', () => {
     expect(await client.messages.stats()).toEqual([{ date: '2026-09-20', count: 42 }]);
     expect(await client.messages.usage()).toEqual(usage);
     expect(calls.map((c) => c.url.pathname)).toEqual(['/v1/messages/stat', '/v1/messages/usage']);
+  });
+
+  it.each(['bulk', 'bulk/'])(
+    'refuses to delete %j, which would delete every message',
+    async (tid) => {
+      const { fetch, calls } = mockFetch(success());
+
+      await expect(makeClient(fetch).messages.delete(tid)).rejects.toThrow(PocketAlertError);
+      expect(calls).toHaveLength(0);
+    },
+  );
+
+  it.each(['', '.', '..'])('refuses the id %j, which would address the collection', async (tid) => {
+    const { fetch, calls } = mockFetch(success());
+
+    await expect(makeClient(fetch).messages.delete(tid)).rejects.toThrow(PocketAlertError);
+    expect(calls).toHaveLength(0);
   });
 });

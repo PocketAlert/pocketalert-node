@@ -77,6 +77,12 @@ export class Transport {
   }
 
   private async execute(spec: RequestSpec, options: RequestOptions): Promise<string> {
+    // URL parsing drops empty and dot segments, so such an id would address the whole collection.
+    const segments = spec.path.split('/').slice(1);
+    if (segments.some((segment) => segment === '' || segment === '.' || segment === '..')) {
+      throw new PocketAlertError(`Invalid id in ${spec.method} ${spec.path}`);
+    }
+
     const url = this.buildURL(spec.path, spec.query);
     const init = this.buildInit(spec, options);
     const maxRetries = options.maxRetries ?? this.config.maxRetries;
@@ -158,7 +164,8 @@ export class Transport {
     if (options.idempotencyKey) headers.set('Idempotency-Key', options.idempotencyKey);
     for (const [name, value] of Object.entries(options.headers ?? {})) headers.set(name, value);
 
-    const init: RequestInit = { method: spec.method, headers };
+    // No API call needs one, and fetch would forward the Token header to another host.
+    const init: RequestInit = { method: spec.method, headers, redirect: 'manual' };
     if (body !== undefined) init.body = body;
     return init;
   }
